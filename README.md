@@ -1,5 +1,7 @@
 # agy-persistent
 
+English | [中文](README.zh-CN.md)
+
 Lightweight, opt-in **Persistent Mode** Stop Hook for **Google Antigravity (`agy`)**.
 
 It prevents the agent from stopping early until a real verification command passes—with a continuation cap, an anti-thrashing lock, and an explicit **no-exaggeration honesty rule**. Zero external dependencies (Python stdlib only).
@@ -8,32 +10,35 @@ It prevents the agent from stopping early until a real verification command pass
 
 ## Quick Start
 
-Copy `hooks.json` and `hooks/persistent_stop_guard.py` into your project's `.agents/` directory:
+Install the skill and tell `agy` what to do—no manual script commands needed:
+
+```bash
+mkdir -p ~/.gemini/config/skills/agy-persistent
+cp skills/agy-persistent/SKILL.md ~/.gemini/config/skills/agy-persistent/SKILL.md
+```
+
+Then just ask `agy`:
+- *"Enable persistent mode for this repo with lint + tests, 1 hour budget, and strict honesty."*
+- *"Check persistent mode status."*
+- *"Turn off persistent mode."*
+
+`agy` installs `.agents/hooks.json`, configures `.agents/PERSISTENT_MODE.json`, and manages the lifecycle automatically.
+
+<details>
+<summary>Manual Hook Setup & CLI Reference</summary>
 
 ```bash
 mkdir -p .agents/hooks
 cp hooks.json .agents/hooks.json
 cp hooks/persistent_stop_guard.py .agents/hooks/persistent_stop_guard.py
 chmod +x .agents/hooks/persistent_stop_guard.py
-```
 
-### Toggle On / Off
-
-Inactive by default—normal conversations are unaffected until `.agents/PERSISTENT_MODE.json` exists.
-
-```bash
-# Enable (English feedback)
-python3 .agents/hooks/persistent_stop_guard.py --on "pytest -q" --max 10
-
-# Enable (Chinese feedback)
-python3 .agents/hooks/persistent_stop_guard.py --on "pytest -q" --lang zh --max 10
-
-# Check status
+python3 .agents/hooks/persistent_stop_guard.py --on "pytest -q" --max 10 --max-duration 3600
 python3 .agents/hooks/persistent_stop_guard.py --status
-
-# Disable
 python3 .agents/hooks/persistent_stop_guard.py --off
 ```
+
+</details>
 
 ## Configuration (`.agents/PERSISTENT_MODE.json`)
 
