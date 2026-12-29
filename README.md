@@ -6,7 +6,9 @@ Lightweight, opt-in **Persistent Mode** Stop Hook for **Google Antigravity (`agy
 
 It prevents the agent from stopping early until a real verification command passes—with a continuation cap, an anti-thrashing lock, and an explicit **no-exaggeration honesty rule**. Zero external dependencies (Python stdlib only).
 
-> Unlike Codex's built-in Persistent Mode (extended single-turn inner loop), this uses Antigravity's official `Stop` lifecycle hook (`decision: "continue"` / `"stop"`) to enforce verify-before-stop loops safely.
+> **vs `/goal`:** `/goal` mainly re-prompts the agent with the same goal to keep it from quitting early. `agy-persistent` verifies real gates, raises the completeness bar, and pushes for follow-up refinement after the first pass—within a fixed retry/time budget and without exaggerating results.
+>
+> Unlike Codex's built-in Persistent Mode (extended single-turn inner loop), this uses Antigravity's official `Stop` lifecycle hook (`decision: "continue"` / `"stop"`).
 
 ## Quick Start
 

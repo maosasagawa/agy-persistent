@@ -6,7 +6,9 @@
 
 在真实校验命令全部通过前阻止 agent 提前结束；自带续跑上限、防抖动锁、墙钟时间预算以及**严验收与防夸大规则**。零外部依赖（仅 Python 标准库）。
 
-> 与 Codex 原生 Persistent 模式（单 turn 内延长内循环）不同，本项目基于 Antigravity 官方 `Stop` 生命周期 Hook（`decision: "continue"` / `"stop"`）实现安全可控的验完再停闭环。
+> **与 `/goal` 的区别：** `/goal` 主要是反复重发目标防止 agent 偷懒提前停下；`agy-persistent` 会在真实门禁校验之上进一步拔高完备度要求，推动 agent 在初版做完后继续排查边界、补齐短板与打磨成品（同时受重试上限、防抖动锁与时间预算约束，并严防夸大汇报）。
+>
+> 与 Codex 原生 Persistent 模式（单 turn 内延长内循环）不同，本项目基于 Antigravity 官方 `Stop` 生命周期 Hook（`decision: "continue"` / `"stop"`）实现。
 
 ## 快速开始
 
