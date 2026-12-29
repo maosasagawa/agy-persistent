@@ -20,6 +20,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 CONFIG_NAME = "PERSISTENT_MODE.json"
@@ -27,14 +28,23 @@ STATE_NAME = ".persistent_state.json"
 
 ANTI_EXAGGERATION = {
     "en": (
-        "[Honesty Rule] Report strictly from actual command outputs, logs, and test results. "
-        "Do not exaggerate progress. Do not claim unverified or partial fixes are complete. "
-        "If anything still fails, is uncertain, or is blocked, state it plainly."
+        "[Strict Acceptance & Honesty Rule]\n"
+        "- Evidence only: report strictly from actual command outputs, logs, and test results. "
+        "Do NOT exaggerate progress or label unverified, partial, or happy-path-only work as complete.\n"
+        "- Raise the bar on completeness: before stopping, verify edge cases, error/failure paths, "
+        "regression risk, and deliverable polish (no leftover debug/temp files, accurate docs/config). "
+        "Do not settle for a minimal patch that merely silences one error.\n"
+        "- Final summary must include: (1) exact commands run, (2) actual exit/pass counts, "
+        "(3) edge cases verified, and (4) any remaining gaps, risks, or unverified items."
     ),
     "zh": (
-        "【诚实汇报要求】严格基于实际命令输出、日志和测试结果作答，禁止夸大效果；"
-        "禁止把“未验证”“部分通过”“疑似修复”说成“已完全解决”。"
-        "如仍有失败、不确定项或环境限制，请如实列出具体报错和未完成项。"
+        "【严验收与诚实汇报规则】\n"
+        "- 只认事实证据：严格基于实际命令输出、日志和测试结果作答，禁止夸大；"
+        "禁止把“未验证”“部分通过”“仅跑通 happy path”说成“已完成/生产可用”。\n"
+        "- 适当拔高完备度：停止前自查边界条件、异常/失败路径、回归风险以及交付完整性"
+        "（无残留调试/临时文件，文档与配置和实际代码一致），不要只打补丁消除表面报错。\n"
+        "- 最终汇报必须列清：(1) 实际执行的命令；(2) 真实结果/通过数；"
+        "(3) 已覆盖的边界场景；(4) 尚未验证或仍存在的缺口与风险。"
     ),
 }
 
@@ -119,7 +129,14 @@ def handle_hook() -> int:
     execution_num = int(event.get("executionNum") or 0)
     max_continuations = int(config.get("max_continuations", 10))
     max_same_failures = int(config.get("max_same_failures", 2))
+    max_duration_sec = int(config.get("max_duration_sec", 0))
     verify_cmd = str(config.get("verify_cmd") or "").strip()
+    raw_cmds = config.get("verify_cmds")
+    verify_cmds: list[str] = []
+    if isinstance(raw_cmds, list):
+        verify_cmds = [str(c).strip() for c in raw_cmds if str(c).strip()]
+    elif verify_cmd:
+        verify_cmds = [verify_cmd]
     verify_timeout = int(config.get("verify_timeout_sec", 120))
     require_no_exaggeration = bool(config.get("require_no_exaggeration", True))
     extra_goal = str(config.get("goal") or "").strip()
@@ -127,10 +144,29 @@ def handle_hook() -> int:
     if lang not in ANTI_EXAGGERATION:
         lang = "en"
 
-    state = load_json(state_path, {"last_hash": "", "same_fail_count": 0})
+    state = load_json(state_path, {"last_hash": "", "same_fail_count": 0, "started_at": 0.0})
+    now = time.time()
+    started_at = float(state.get("started_at") or 0.0)
+    if started_at <= 0.0:
+        started_at = now
+        state["started_at"] = started_at
+        save_json(state_path, state)
+    elapsed_sec = max(0, int(now - started_at))
+
+    if max_duration_sec > 0 and elapsed_sec >= max_duration_sec:
+        save_json(state_path, {"last_hash": "", "same_fail_count": 0, "started_at": 0.0})
+        msg = (
+            f"已达到最大墙钟时间预算 ({elapsed_sec}s / {max_duration_sec}s)，停止续跑。"
+            "请如实汇报已完成内容、验证结果与未完成项。"
+            if lang == "zh"
+            else f"Reached max wall-clock time budget ({elapsed_sec}s / {max_duration_sec}s); "
+            "stopping. Report completed work, verified outputs, and remaining gaps plainly."
+        )
+        allow_stop(msg)
+        return 0
 
     if execution_num >= max_continuations:
-        save_json(state_path, {"last_hash": "", "same_fail_count": 0})
+        save_json(state_path, {"last_hash": "", "same_fail_count": 0, "started_at": 0.0})
         msg = (
             f"已达到最大自动续跑次数 ({max_continuations})，停止并等待人工确认。"
             if lang == "zh"
@@ -139,19 +175,28 @@ def handle_hook() -> int:
         allow_stop(msg)
         return 0
 
-    if not verify_cmd:
+    if not verify_cmds:
         allow_stop()
         return 0
 
-    ok, output = run_verify(verify_cmd, cwd, verify_timeout)
-    if ok:
-        save_json(state_path, {"last_hash": "", "same_fail_count": 0})
+    failures: list[tuple[str, str]] = []
+    for cmd in verify_cmds:
+        ok, output = run_verify(cmd, cwd, verify_timeout)
+        if not ok:
+            failures.append((cmd, output))
+
+    if not failures:
+        save_json(state_path, {"last_hash": "", "same_fail_count": 0, "started_at": 0.0})
         allow_stop()
         return 0
 
-    fail_hash = hashlib.sha256(output.encode("utf-8", errors="ignore")).hexdigest()[:16]
+    combined = "\n".join(f"CMD: {cmd}\n{out}" for cmd, out in failures)
+    fail_hash = hashlib.sha256(combined.encode("utf-8", errors="ignore")).hexdigest()[:16]
     same_fail_count = state.get("same_fail_count", 0) + 1 if state.get("last_hash") == fail_hash else 1
-    save_json(state_path, {"last_hash": fail_hash, "same_fail_count": same_fail_count})
+    save_json(
+        state_path,
+        {"last_hash": fail_hash, "same_fail_count": same_fail_count, "started_at": started_at},
+    )
 
     if same_fail_count >= max_same_failures:
         msg = (
@@ -162,20 +207,43 @@ def handle_hook() -> int:
         allow_stop(msg)
         return 0
 
+    passed_count = len(verify_cmds) - len(failures)
     if lang == "zh":
-        parts = [f"验证命令尚未通过（第 {execution_num + 1}/{max_continuations} 次续跑）：`{verify_cmd}`"]
+        time_info = (
+            f"已耗时 {elapsed_sec}s / 预算 {max_duration_sec}s"
+            if max_duration_sec > 0
+            else f"已耗时 {elapsed_sec}s"
+        )
+        parts = [
+            f"验收门禁未全部通过：{passed_count}/{len(verify_cmds)} 通过"
+            f"（第 {execution_num + 1}/{max_continuations} 次续跑，{time_info}）。"
+        ]
         if extra_goal:
             parts.append(f"当前目标：{extra_goal}")
-        if output:
-            parts.append(f"实际输出（末尾 1500 字符）：\n```\n{output}\n```")
-        parts.append("请先分析上述真实报错并修复，再重新运行验证。")
+        for cmd, out in failures:
+            block = f"失败命令：`{cmd}`"
+            if out:
+                block += f"\n```\n{out}\n```"
+            parts.append(block)
+        parts.append("请从根因修复上述问题，并按更高完备度标准自查后再重新跑通全部验收门禁。")
     else:
-        parts = [f"Verification failed (continuation {execution_num + 1}/{max_continuations}): `{verify_cmd}`"]
+        time_info = (
+            f"elapsed {elapsed_sec}s / budget {max_duration_sec}s"
+            if max_duration_sec > 0
+            else f"elapsed {elapsed_sec}s"
+        )
+        parts = [
+            f"Verification gates incomplete: {passed_count}/{len(verify_cmds)} passed "
+            f"(continuation {execution_num + 1}/{max_continuations}, {time_info})."
+        ]
         if extra_goal:
             parts.append(f"Goal: {extra_goal}")
-        if output:
-            parts.append(f"Actual output (last 1500 chars):\n```\n{output}\n```")
-        parts.append("Fix the real error above and re-run verification.")
+        for cmd, out in failures:
+            block = f"Failed command: `{cmd}`"
+            if out:
+                block += f"\n```\n{out}\n```"
+            parts.append(block)
+        parts.append("Fix the root cause(s), verify completeness and edge cases, then re-run all gates.")
 
     if require_no_exaggeration:
         parts.append(ANTI_EXAGGERATION[lang])
@@ -193,6 +261,7 @@ def main() -> int:
     parser.add_argument("--lang", choices=["en", "zh"], default="en", help="Feedback message language")
     parser.add_argument("--max", type=int, default=10, dest="max_continuations", help="Max continuations")
     parser.add_argument("--max-same-fail", type=int, default=2, dest="max_same_failures", help="Max identical failures")
+    parser.add_argument("--max-duration", type=int, default=0, dest="max_duration_sec", help="Max wall-clock budget in seconds (0=unlimited)")
     parser.add_argument("--timeout", type=int, default=120, dest="verify_timeout_sec", help="Verify timeout (seconds)")
     args, _ = parser.parse_known_args()
 
@@ -215,11 +284,12 @@ def main() -> int:
             "lang": args.lang,
             "max_continuations": args.max_continuations,
             "max_same_failures": args.max_same_failures,
+            "max_duration_sec": args.max_duration_sec,
             "verify_timeout_sec": args.verify_timeout_sec,
             "require_no_exaggeration": True,
         }
         save_json(config_path, cfg)
-        save_json(state_path, {"last_hash": "", "same_fail_count": 0})
+        save_json(state_path, {"last_hash": "", "same_fail_count": 0, "started_at": 0.0})
         print(f"Persistent mode: ON ({config_path})")
         print(json.dumps(cfg, ensure_ascii=False, indent=2))
         return 0

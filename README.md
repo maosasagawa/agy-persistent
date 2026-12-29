@@ -40,13 +40,15 @@ python3 .agents/hooks/persistent_stop_guard.py --off
 | Key | Default | Description |
 | --- | --- | --- |
 | `enabled` | `true` | Turn the guard on/off without deleting the file |
-| `verify_cmd` | `""` | Shell command that must exit `0` before stopping |
+| `verify_cmd` | `""` | Single shell command that must exit `0` before stopping |
+| `verify_cmds` | `[]` | Multi-gate list (e.g. lint + tests + build); all must exit `0` |
 | `goal` | `""` | Optional reminder injected on continuation |
 | `lang` | `"en"` | Feedback language (`"en"` or `"zh"`) |
 | `max_continuations` | `10` | Hard cap checked against Antigravity's `executionNum` |
 | `max_same_failures` | `2` | Stops after N identical consecutive failure outputs |
+| `max_duration_sec` | `0` | Wall-clock time budget in seconds (`0` = no limit); reported on every retry |
 | `verify_timeout_sec` | `120` | Timeout per verification run |
-| `require_no_exaggeration` | `true` | Injects an explicit honesty rule into retry prompts |
+| `require_no_exaggeration` | `true` | Injects strict acceptance & honesty rules (edge cases, real outputs, remaining gaps) |
 
 ## How It Works
 

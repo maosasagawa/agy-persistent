@@ -35,7 +35,8 @@ def main() -> None:
         )
         out1 = run_hook({"cwd": str(d), "executionNum": 0})
         assert out1["decision"] == "continue"
-        assert "Honesty Rule" in out1["reason"] and "boom" in out1["reason"]
+        assert "Strict Acceptance & Honesty Rule" in out1["reason"] and "boom" in out1["reason"]
+        assert "edge cases" in out1["reason"]
 
         # 3. Same failure twice -> anti-thrash stop
         out2 = run_hook({"cwd": str(d), "executionNum": 1})
@@ -59,7 +60,7 @@ def main() -> None:
         )
         assert run_hook({"cwd": str(d), "executionNum": 0})["decision"] == "stop"
 
-        # 7. Chinese honesty rule
+        # 7. Chinese strict acceptance & honesty rule
         subprocess.run(
             [sys.executable, SCRIPT, "--on", "echo fail_zh && exit 1", "--lang", "zh"],
             cwd=str(d),
@@ -67,9 +68,51 @@ def main() -> None:
             capture_output=True,
         )
         out_zh = run_hook({"cwd": str(d), "executionNum": 0})
-        assert out_zh["decision"] == "continue" and "诚实汇报" in out_zh["reason"]
+        assert out_zh["decision"] == "continue" and "严验收与诚实汇报规则" in out_zh["reason"]
+        assert "边界条件" in out_zh["reason"]
 
-    print("All 7 tests passed.")
+        # 8. Multi-gate verify_cmds: 1 pass + 1 fail -> continue and report 1/2 passed
+        cfg_path = d / ".agents" / "PERSISTENT_MODE.json"
+        cfg_path.write_text(
+            json.dumps(
+                {
+                    "enabled": True,
+                    "verify_cmds": ["echo ok && exit 0", "echo gate2_fail && exit 1"],
+                    "lang": "en",
+                    "max_continuations": 5,
+                    "max_same_failures": 2,
+                }
+            ),
+            encoding="utf-8",
+        )
+        (d / ".agents" / ".persistent_state.json").unlink(missing_ok=True)
+        out_multi = run_hook({"cwd": str(d), "executionNum": 0})
+        assert out_multi["decision"] == "continue"
+        assert "1/2 passed" in out_multi["reason"] and "gate2_fail" in out_multi["reason"]
+
+        # 9. Wall-clock time budget exceeded -> stop
+        state_path = d / ".agents" / ".persistent_state.json"
+        cfg_path.write_text(
+            json.dumps(
+                {
+                    "enabled": True,
+                    "verify_cmd": "echo fail && exit 1",
+                    "lang": "en",
+                    "max_continuations": 10,
+                    "max_same_failures": 5,
+                    "max_duration_sec": 60,
+                }
+            ),
+            encoding="utf-8",
+        )
+        state_path.write_text(
+            json.dumps({"last_hash": "", "same_fail_count": 0, "started_at": 1.0}),
+            encoding="utf-8",
+        )
+        out_budget = run_hook({"cwd": str(d), "executionNum": 0})
+        assert out_budget["decision"] == "stop" and "time budget" in out_budget["reason"]
+
+    print("All 9 tests passed.")
 
 
 if __name__ == "__main__":

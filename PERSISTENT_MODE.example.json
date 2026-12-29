@@ -1,10 +1,14 @@
 {
   "enabled": true,
-  "verify_cmd": "pytest -q",
-  "goal": "Fix all failing tests. Do not exaggerate verification results.",
+  "verify_cmds": [
+    "pytest -q",
+    "ruff check ."
+  ],
+  "goal": "Meet a high completeness bar: cover edge cases and error paths, do not exaggerate results.",
   "lang": "en",
   "max_continuations": 10,
   "max_same_failures": 2,
+  "max_duration_sec": 3600,
   "verify_timeout_sec": 120,
   "require_no_exaggeration": true
 }
