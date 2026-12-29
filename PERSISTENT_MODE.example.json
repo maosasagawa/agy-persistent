@@ -1,0 +1,10 @@
+{
+  "enabled": true,
+  "verify_cmd": "pytest -q",
+  "goal": "Fix all failing tests. Do not exaggerate verification results.",
+  "lang": "en",
+  "max_continuations": 10,
+  "max_same_failures": 2,
+  "verify_timeout_sec": 120,
+  "require_no_exaggeration": true
+}

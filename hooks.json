@@ -1,0 +1,12 @@
+{
+  "persistent-stop-guard": {
+    "enabled": true,
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/persistent_stop_guard.py",
+        "timeout": 150
+      }
+    ]
+  }
+}
