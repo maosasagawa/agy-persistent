@@ -46,6 +46,16 @@ ANTI_EXAGGERATION = {
         "- 最终汇报必须列清：(1) 实际执行的命令；(2) 真实结果/通过数；"
         "(3) 已覆盖的边界场景；(4) 尚未验证或仍存在的缺口与风险。"
     ),
+    "ja": (
+        "【厳格な受け入れ＆誠実報告ルール】\n"
+        "- 事実と証拠のみ：実際のコマンド出力・ログ・テスト結果に基づいて報告し、誇張を禁止する。"
+        "未検証・一部通過・正常系のみ通過を「完了／本番利用可」と言い換えてはならない。\n"
+        "- 完成度基準を引き上げる：停止前に境界条件・異常系・回帰リスク・成果物の整合性"
+        "（不要な一時/デバッグファイルの有無、ドキュメントや設定の一致）を確認すること。"
+        "表面的なエラーだけ消す最小パッチで妥協しないこと。\n"
+        "- 最終報告には必須で含める：(1) 実行した正確なコマンド、(2) 実際の終了コード/通過数、"
+        "(3) 確認した境界ケース、(4) 未検証事項・残存課題・リスク。"
+    ),
 }
 
 
@@ -155,23 +165,32 @@ def handle_hook() -> int:
 
     if max_duration_sec > 0 and elapsed_sec >= max_duration_sec:
         save_json(state_path, {"last_hash": "", "same_fail_count": 0, "started_at": 0.0})
-        msg = (
-            f"已达到最大墙钟时间预算 ({elapsed_sec}s / {max_duration_sec}s)，停止续跑。"
-            "请如实汇报已完成内容、验证结果与未完成项。"
-            if lang == "zh"
-            else f"Reached max wall-clock time budget ({elapsed_sec}s / {max_duration_sec}s); "
-            "stopping. Report completed work, verified outputs, and remaining gaps plainly."
-        )
+        if lang == "zh":
+            msg = (
+                f"已达到最大墙钟时间预算 ({elapsed_sec}s / {max_duration_sec}s)，停止续跑。"
+                "请如实汇报已完成内容、验证结果与未完成项。"
+            )
+        elif lang == "ja":
+            msg = (
+                f"実時間バジェット上限に達しました ({elapsed_sec}s / {max_duration_sec}s)。"
+                "続行を停止し、完了内容・検証結果・未完了事項を事実どおり報告してください。"
+            )
+        else:
+            msg = (
+                f"Reached max wall-clock time budget ({elapsed_sec}s / {max_duration_sec}s); "
+                "stopping. Report completed work, verified outputs, and remaining gaps plainly."
+            )
         allow_stop(msg)
         return 0
 
     if execution_num >= max_continuations:
         save_json(state_path, {"last_hash": "", "same_fail_count": 0, "started_at": 0.0})
-        msg = (
-            f"已达到最大自动续跑次数 ({max_continuations})，停止并等待人工确认。"
-            if lang == "zh"
-            else f"Reached max continuations ({max_continuations}); stopping for human review."
-        )
+        if lang == "zh":
+            msg = f"已达到最大自动续跑次数 ({max_continuations})，停止并等待人工确认。"
+        elif lang == "ja":
+            msg = f"最大続行回数 ({max_continuations}) に達したため停止し、人の確認を待ちます。"
+        else:
+            msg = f"Reached max continuations ({max_continuations}); stopping for human review."
         allow_stop(msg)
         return 0
 
@@ -199,11 +218,12 @@ def handle_hook() -> int:
     )
 
     if same_fail_count >= max_same_failures:
-        msg = (
-            f"连续 {same_fail_count} 次出现相同验证失败，已触发防抖动锁停止续跑。请如实汇报当前卡点与报错。"
-            if lang == "zh"
-            else f"Hit {same_fail_count} identical consecutive verification failures; anti-thrash lock triggered."
-        )
+        if lang == "zh":
+            msg = f"连续 {same_fail_count} 次出现相同验证失败，已触发防抖动锁停止续跑。请如实汇报当前卡点与报错。"
+        elif lang == "ja":
+            msg = f"同じ検証失敗が {same_fail_count} 回連続したため、ループ防止ロックで停止しました。詰まっている箇所と実エラーを事実どおり報告してください。"
+        else:
+            msg = f"Hit {same_fail_count} identical consecutive verification failures; anti-thrash lock triggered."
         allow_stop(msg)
         return 0
 
@@ -226,6 +246,24 @@ def handle_hook() -> int:
                 block += f"\n```\n{out}\n```"
             parts.append(block)
         parts.append("请从根因修复上述问题，并按更高完备度标准自查后再重新跑通全部验收门禁。")
+    elif lang == "ja":
+        time_info = (
+            f"経過 {elapsed_sec}s / バジェット {max_duration_sec}s"
+            if max_duration_sec > 0
+            else f"経過 {elapsed_sec}s"
+        )
+        parts = [
+            f"検証ゲートが未完了です：{passed_count}/{len(verify_cmds)} 通過"
+            f"（続行 {execution_num + 1}/{max_continuations} 回目、{time_info}）。"
+        ]
+        if extra_goal:
+            parts.append(f"目標：{extra_goal}")
+        for cmd, out in failures:
+            block = f"失敗コマンド：`{cmd}`"
+            if out:
+                block += f"\n```\n{out}\n```"
+            parts.append(block)
+        parts.append("根本原因を修正し、境界条件や完成度を確認したうえで全ゲートを再実行してください。")
     else:
         time_info = (
             f"elapsed {elapsed_sec}s / budget {max_duration_sec}s"
@@ -258,7 +296,7 @@ def main() -> int:
     parser.add_argument("--off", action="store_true", help="Disable persistent mode (remove marker file)")
     parser.add_argument("--status", action="store_true", help="Show current persistent mode status")
     parser.add_argument("--goal", default="", help="Optional goal reminder injected on retry")
-    parser.add_argument("--lang", choices=["en", "zh"], default="en", help="Feedback message language")
+    parser.add_argument("--lang", choices=["en", "zh", "ja"], default="en", help="Feedback message language")
     parser.add_argument("--max", type=int, default=10, dest="max_continuations", help="Max continuations")
     parser.add_argument("--max-same-fail", type=int, default=2, dest="max_same_failures", help="Max identical failures")
     parser.add_argument("--max-duration", type=int, default=0, dest="max_duration_sec", help="Max wall-clock budget in seconds (0=unlimited)")

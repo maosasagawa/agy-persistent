@@ -112,7 +112,17 @@ def main() -> None:
         out_budget = run_hook({"cwd": str(d), "executionNum": 0})
         assert out_budget["decision"] == "stop" and "time budget" in out_budget["reason"]
 
-    print("All 9 tests passed.")
+        # 10. Japanese strict acceptance & honesty rule
+        subprocess.run(
+            [sys.executable, SCRIPT, "--on", "echo fail_ja && exit 1", "--lang", "ja"],
+            cwd=str(d),
+            check=True,
+            capture_output=True,
+        )
+        out_ja = run_hook({"cwd": str(d), "executionNum": 0})
+        assert out_ja["decision"] == "continue" and "厳格な受け入れ" in out_ja["reason"]
+
+    print("All 10 tests passed.")
 
 
 if __name__ == "__main__":

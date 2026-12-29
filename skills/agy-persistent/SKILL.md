@@ -44,7 +44,7 @@ Opt-in **Persistent Mode** Stop Hook for Google Antigravity (`agy`). Enforces ve
        "require_no_exaggeration": true
      }
      ```
-   - Use `--lang en` for English feedback prompts.
+   - Use `--lang en`, `--lang zh`, or `--lang ja` for English, Chinese, or Japanese feedback prompts.
 
 4. **While working under Persistent Mode**:
    - Fix root causes instead of silencing surface errors.
