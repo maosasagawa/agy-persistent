@@ -1,6 +1,6 @@
 # agy-persistent
 
-[English](README.md) | [中文](README.zh-CN.md) | 日本語
+[English](README.md) | [中文](README.zh-CN.md) | 日本語 | [한국어](README.ko.md) | [Español](README.es.md)
 
 **Google Antigravity (`agy`)** 向けの軽量・オプトイン型 **Persistent モード** `Stop` Hook ＆ Skill です。
 
@@ -50,7 +50,7 @@ python3 .agents/hooks/persistent_stop_guard.py --off
 | `verify_cmd` | `""` | 単一の検証コマンド（終了コード `0` が必須） |
 | `verify_cmds` | `[]` | 複数ゲート（例: lint + テスト + ビルド）。すべて `0` が必須 |
 | `goal` | `""` | 続行時に差し込む目標リマインダー |
-| `lang` | `"en"` | フィードバック言語（`"en"` / `"zh"` / `"ja"`） |
+| `lang` | `"en"` | フィードバック言語（`"en"` / `"zh"` / `"ja"` / `"ko"` / `"es"`） |
 | `max_continuations` | `10` | Antigravity の `executionNum` に対する最大続行回数 |
 | `max_same_failures` | `2` | 同一の失敗出力が N 回連続したら停止（空転防止） |
 | `max_duration_sec` | `0` | 実時間バジェット（秒、`0` で無制限）。続行時に経過時間を表示 |

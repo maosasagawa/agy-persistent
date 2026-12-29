@@ -122,7 +122,27 @@ def main() -> None:
         out_ja = run_hook({"cwd": str(d), "executionNum": 0})
         assert out_ja["decision"] == "continue" and "厳格な受け入れ" in out_ja["reason"]
 
-    print("All 10 tests passed.")
+        # 11. Korean strict acceptance & honesty rule
+        subprocess.run(
+            [sys.executable, SCRIPT, "--on", "echo fail_ko && exit 1", "--lang", "ko"],
+            cwd=str(d),
+            check=True,
+            capture_output=True,
+        )
+        out_ko = run_hook({"cwd": str(d), "executionNum": 0})
+        assert out_ko["decision"] == "continue" and "엄격한 검증" in out_ko["reason"]
+
+        # 12. Spanish strict acceptance & honesty rule
+        subprocess.run(
+            [sys.executable, SCRIPT, "--on", "echo fail_es && exit 1", "--lang", "es"],
+            cwd=str(d),
+            check=True,
+            capture_output=True,
+        )
+        out_es = run_hook({"cwd": str(d), "executionNum": 0})
+        assert out_es["decision"] == "continue" and "Regla estricta" in out_es["reason"]
+
+    print("All 12 tests passed.")
 
 
 if __name__ == "__main__":

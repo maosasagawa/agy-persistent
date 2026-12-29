@@ -56,6 +56,26 @@ ANTI_EXAGGERATION = {
         "- 最終報告には必須で含める：(1) 実行した正確なコマンド、(2) 実際の終了コード/通過数、"
         "(3) 確認した境界ケース、(4) 未検証事項・残存課題・リスク。"
     ),
+    "ko": (
+        "[엄격한 검증 및 정직 보고 규칙]\n"
+        "- 증거 기반만 허용: 실제 명령 출력, 로그, 테스트 결과만 근거로 보고하고 과장을 금지한다. "
+        "미검증·일부 통과·정상 경로만 통과한 작업을 완료/운영 가능으로 표현하지 말 것.\n"
+        "- 완성도 기준 상향: 중단 전에 경계 조건, 오류/실패 경로, 회귀 위험, 산출물 정합성"
+        "(불필요한 임시/디버그 파일 없음, 문서/설정 일치)을 점검할 것. "
+        "표면 에러만 숨기는 최소 패치로 타협하지 말 것.\n"
+        "- 최종 보고 필수 항목: (1) 실행한 정확한 명령, (2) 실제 종료 코드/통과 수, "
+        "(3) 확인한 경계 사례, (4) 미검증 항목·남은 과제·위험."
+    ),
+    "es": (
+        "[Regla estricta de aceptación y honestidad]\n"
+        "- Solo evidencia real: informa estrictamente a partir de salidas de comandos, logs y tests reales. "
+        "Prohibido exagerar o presentar trabajo no verificado, parcial o solo del camino feliz como terminado.\n"
+        "- Eleva el estándar de completitud: antes de detenerte, verifica casos límite, rutas de error, "
+        "riesgo de regresión y limpieza del entregable (sin archivos temporales/debug, docs/config coherentes). "
+        "No te conformes con un parche mínimo que solo oculte el error.\n"
+        "- El resumen final debe incluir: (1) comandos exactos ejecutados, (2) códigos/recuentos reales, "
+        "(3) casos límite verificados y (4) cualquier brecha, riesgo o punto sin verificar."
+    ),
 }
 
 
@@ -175,6 +195,16 @@ def handle_hook() -> int:
                 f"実時間バジェット上限に達しました ({elapsed_sec}s / {max_duration_sec}s)。"
                 "続行を停止し、完了内容・検証結果・未完了事項を事実どおり報告してください。"
             )
+        elif lang == "ko":
+            msg = (
+                f"최대 시간 예산에 도달했습니다 ({elapsed_sec}s / {max_duration_sec}s). "
+                "중단하고 완료 항목, 검증 결과, 미완료 사항을 사실대로 보고하세요."
+            )
+        elif lang == "es":
+            msg = (
+                f"Se alcanzó el presupuesto de tiempo ({elapsed_sec}s / {max_duration_sec}s). "
+                "Se detiene; informa con precisión lo completado, los resultados y lo pendiente."
+            )
         else:
             msg = (
                 f"Reached max wall-clock time budget ({elapsed_sec}s / {max_duration_sec}s); "
@@ -189,6 +219,10 @@ def handle_hook() -> int:
             msg = f"已达到最大自动续跑次数 ({max_continuations})，停止并等待人工确认。"
         elif lang == "ja":
             msg = f"最大続行回数 ({max_continuations}) に達したため停止し、人の確認を待ちます。"
+        elif lang == "ko":
+            msg = f"최대 재시도 횟수({max_continuations})에 도달해 중단하고 확인을 기다립니다."
+        elif lang == "es":
+            msg = f"Se alcanzó el máximo de reintentos ({max_continuations}); se detiene para revisión humana."
         else:
             msg = f"Reached max continuations ({max_continuations}); stopping for human review."
         allow_stop(msg)
@@ -222,6 +256,10 @@ def handle_hook() -> int:
             msg = f"连续 {same_fail_count} 次出现相同验证失败，已触发防抖动锁停止续跑。请如实汇报当前卡点与报错。"
         elif lang == "ja":
             msg = f"同じ検証失敗が {same_fail_count} 回連続したため、ループ防止ロックで停止しました。詰まっている箇所と実エラーを事実どおり報告してください。"
+        elif lang == "ko":
+            msg = f"동일한 검증 실패가 {same_fail_count}회 연속되어 루프 방지 락으로 중단했습니다. 실제 오류와 막힌 지점을 사실대로 보고하세요."
+        elif lang == "es":
+            msg = f"Se repitió el mismo fallo de verificación {same_fail_count} veces; bloqueo anti-bucle activado. Informa el bloqueo y el error real."
         else:
             msg = f"Hit {same_fail_count} identical consecutive verification failures; anti-thrash lock triggered."
         allow_stop(msg)
@@ -264,6 +302,42 @@ def handle_hook() -> int:
                 block += f"\n```\n{out}\n```"
             parts.append(block)
         parts.append("根本原因を修正し、境界条件や完成度を確認したうえで全ゲートを再実行してください。")
+    elif lang == "ko":
+        time_info = (
+            f"경과 {elapsed_sec}s / 예산 {max_duration_sec}s"
+            if max_duration_sec > 0
+            else f"경과 {elapsed_sec}s"
+        )
+        parts = [
+            f"검증 게이트 미완료: {passed_count}/{len(verify_cmds)} 통과 "
+            f"(재시도 {execution_num + 1}/{max_continuations}, {time_info})."
+        ]
+        if extra_goal:
+            parts.append(f"목표: {extra_goal}")
+        for cmd, out in failures:
+            block = f"실패 명령: `{cmd}`"
+            if out:
+                block += f"\n```\n{out}\n```"
+            parts.append(block)
+        parts.append("근본 원인을 수정하고 경계 사례와 완성도를 점검한 뒤 모든 게이트를 다시 실행하세요.")
+    elif lang == "es":
+        time_info = (
+            f"transcurrido {elapsed_sec}s / presupuesto {max_duration_sec}s"
+            if max_duration_sec > 0
+            else f"transcurrido {elapsed_sec}s"
+        )
+        parts = [
+            f"Puertas de verificación incompletas: {passed_count}/{len(verify_cmds)} aprobadas "
+            f"(reintento {execution_num + 1}/{max_continuations}, {time_info})."
+        ]
+        if extra_goal:
+            parts.append(f"Objetivo: {extra_goal}")
+        for cmd, out in failures:
+            block = f"Comando fallido: `{cmd}`"
+            if out:
+                block += f"\n```\n{out}\n```"
+            parts.append(block)
+        parts.append("Corrige la causa raíz, revisa casos límite y completitud, y vuelve a ejecutar todas las puertas.")
     else:
         time_info = (
             f"elapsed {elapsed_sec}s / budget {max_duration_sec}s"
@@ -296,7 +370,7 @@ def main() -> int:
     parser.add_argument("--off", action="store_true", help="Disable persistent mode (remove marker file)")
     parser.add_argument("--status", action="store_true", help="Show current persistent mode status")
     parser.add_argument("--goal", default="", help="Optional goal reminder injected on retry")
-    parser.add_argument("--lang", choices=["en", "zh", "ja"], default="en", help="Feedback message language")
+    parser.add_argument("--lang", choices=["en", "zh", "ja", "ko", "es"], default="en", help="Feedback message language")
     parser.add_argument("--max", type=int, default=10, dest="max_continuations", help="Max continuations")
     parser.add_argument("--max-same-fail", type=int, default=2, dest="max_same_failures", help="Max identical failures")
     parser.add_argument("--max-duration", type=int, default=0, dest="max_duration_sec", help="Max wall-clock budget in seconds (0=unlimited)")

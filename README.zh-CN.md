@@ -1,6 +1,6 @@
 # agy-persistent
 
-[English](README.md) | 中文 | [日本語](README.ja.md)
+[English](README.md) | 中文 | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md)
 
 面向 **Google Antigravity (`agy`)** 的轻量、按需开启的 **Persistent 模式** `Stop` Hook 插件与 Skill。
 
@@ -50,7 +50,7 @@ python3 .agents/hooks/persistent_stop_guard.py --off
 | `verify_cmd` | `""` | 单条校验命令（退出码必须为 `0`） |
 | `verify_cmds` | `[]` | 多门禁列表（如 lint + 单测 + 构建），全部通过才允许停止 |
 | `goal` | `""` | 续跑时附带的目标提醒 |
-| `lang` | `"en"` | 反馈语言（`"en"` / `"zh"` / `"ja"`） |
+| `lang` | `"en"` | 反馈语言（`"en"` / `"zh"` / `"ja"` / `"ko"` / `"es"`） |
 | `max_continuations` | `10` | 基于 Antigravity `executionNum` 的最大续跑次数 |
 | `max_same_failures` | `2` | 连续相同失败输出达到 N 次后自动停下防空转 |
 | `max_duration_sec` | `0` | 墙钟时间预算（秒，`0` 为不限），每次续跑报告已耗时 |

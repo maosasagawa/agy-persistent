@@ -1,6 +1,6 @@
 # agy-persistent
 
-English | [中文](README.zh-CN.md) | [日本語](README.ja.md)
+English | [中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md)
 
 Lightweight, opt-in **Persistent Mode** Stop Hook for **Google Antigravity (`agy`)**.
 
@@ -50,7 +50,7 @@ python3 .agents/hooks/persistent_stop_guard.py --off
 | `verify_cmd` | `""` | Single shell command that must exit `0` before stopping |
 | `verify_cmds` | `[]` | Multi-gate list (e.g. lint + tests + build); all must exit `0` |
 | `goal` | `""` | Optional reminder injected on continuation |
-| `lang` | `"en"` | Feedback language (`"en"`, `"zh"`, or `"ja"`) |
+| `lang` | `"en"` | Feedback language (`"en"`, `"zh"`, `"ja"`, `"ko"`, or `"es"`) |
 | `max_continuations` | `10` | Hard cap checked against Antigravity's `executionNum` |
 | `max_same_failures` | `2` | Stops after N identical consecutive failure outputs |
 | `max_duration_sec` | `0` | Wall-clock time budget in seconds (`0` = no limit); reported on every retry |
